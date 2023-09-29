@@ -1,2 +1,3 @@
 Welcome to the wicked wiki!
-TEST
+
+- [Frequently Asked Questions](https://github.com/openSUSE/wicked/wiki/FAQ)
