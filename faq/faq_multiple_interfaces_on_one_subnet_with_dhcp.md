@@ -40,8 +40,8 @@ Bonding in mode `active-backup`, `balance-alb`, `balance-tlb` do not require any
   STARTMODE='auto'
   BOOTPROTO='dhcp4'
   BONDING_MASTER='yes'
-  BONDING_SLAVE_0='eth11'
-  BONDING_SLAVE_1='eth12'
+  BONDING_SLAVE_0='eth0'
+  BONDING_SLAVE_1='eth1'
   BONDING_MODULE_OPTS='mode=active-backup miimon=100'
 ```
 See `man 5 ifcfg-bonding` and also https://www.kernel.org/doc/html/latest/networking/bonding.html ([5. Switch Configuration](https://www.kernel.org/doc/html/latest/networking/bonding.html#switch-configuration))
@@ -53,66 +53,53 @@ See `man 5 ifcfg-bonding` and also https://www.kernel.org/doc/html/latest/networ
   BOOTPROTO='dhcp4'
   TEAM_RUNNER="activebackup"
   TEAM_LW_NAME="ethtool"
-  TEAM_PORT_DEVICE_1="eth11"
-  TEAM_PORT_DEVICE_2="eth12"
+  TEAM_PORT_DEVICE_1="eth0"
+  TEAM_PORT_DEVICE_2="eth1"
   ```
 See `man 5 ifcfg-team`.
 
 ##### 3) Metric and ARP/sysctl configuration
 
-We assume we have two interface `eth0` and `eth1`, both configured using DHCPv4:
-```
-STARTMODE=auto
-BOOTPROTO=dhcp4
-```
+1) Configure different DHCPv4 metrics for each interfaces:
+  ```sh
+  # cat ifcfg-eth0
+  STARTMODE=auto
+  BOOTPROTO=dhcp4
+  DHCLIENT_ROUTE_PRIORITY=100
+  ```
 
-1) We need to set a metric for received routes.
+  ```sh
+  # cat ifcfg-eth1
+  STARTMODE=auto
+  BOOTPROTO=dhcp4
+  DHCLIENT_ROUTE_PRIORITY=100
+  ```
 
-Configure different DHCPv4 metrics the interfaces:
-```
-# cat ifcfg-eth0
-STARTMODE=auto
-BOOTPROTO=dhcp4
-DHCLIENT_ROUTE_PRIORITY=100
-```
-```
-# cat ifcfg-eth1
-STARTMODE=auto
-BOOTPROTO=dhcp4
-DHCLIENT_ROUTE_PRIORITY=100
-```
+2) Configure the Linux host using sysctl. See https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html for complete documentation.
+  ```sh
+  # cat /etc/sysctl.d/50-shared-net.conf
 
-2) Configure the Linux host using sysctl.
-
-- arp_filter - BOOLEAN
-  - **`1`** - Allows you to have multiple network interfaces on the same subnet
-  - **`0`** - _(default)_ The kernel can respond to arp requests with addresses from other interfaces.
-- arp_announce - INTEGER
-  - **`0`** - _(default)_ Use any local address, configured on any interface
-  - **`1`** - Try to avoid local addresses that are not in the target's subnet for this interface.
-  - **`2`** - Always use the best local address for this target.
-
-See https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html for complete documentation.
-
-```
-for ifc in eth0 eth1 do
   # Ignore routes which have the linkdown flag
-  echo "net.ipv4.conf.$ifc.ignore_routes_with_linkdown=1" >> /etc/sysctl.d/50-shared-net.conf
+  net.ipv4.conf.eth0.ignore_routes_with_linkdown=1
+  net.ipv4.conf.eth1.ignore_routes_with_linkdown=1
   
-  # Reply only if the target IP address is local address configured and sender IP address is on the same subnet
-  echo "net.ipv4.conf.$ifc.arp_ignore=2" >> /etc/sysctl.d/50-shared-net.conf
+  # Reply only if the target IP address is local address 
+  # configured and sender IP address is on the same subnet
+  net.ipv4.conf.eth0.arp_ignore=2
+  net.ipv4.conf.eth1.arp_ignore=2
   
   # Always use the best local address for this target
-  echo "net.ipv4.conf.$ifc.arp_announce=2" >> /etc/sysctl.d/50-shared-net.conf
+  net.ipv4.conf.eth0.arp_announce=2
+  net.ipv4.conf.eth1.arp_announce=2
   
   # Some os use rp_filter=1 by default, in this situation we recommend `0`
-  echo "net.ipv4.conf.$ifc.rp_filter=0" >> /etc/sysctl.d/50-shared-net.conf
-done
-```
+  net.ipv4.conf.eth0.rp_filter=0
+  net.ipv4.conf.eth1.rp_filter=0
+  ```
 
-3) Load new configuration:
-```
-sysctl --load /etc/sysctl.d/50-shared-net.conf
-wicked ifup eth0 eth1
-```
+3) Load new configuration
+  ```sh
+  sysctl --load /etc/sysctl.d/50-shared-net.conf
+  wicked ifup eth0 eth1
+  ```
 
