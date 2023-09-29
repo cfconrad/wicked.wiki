@@ -1,38 +1,38 @@
 ## Q: Howto connect two interfaces to the same network segment with each interface using DHCPv4
 
-On Linux, an IP address belongs to the host, not to an interface (by default).
+On Linux, an IP address belongs to the host, not to an interface.
 
-The Kernel:
+The Kernel behaves by default like:
   - Use the first equivalent/conflicting (same metric and tos) route matching a destination when sending packets. Only the first interface (in the routing table) is used for outgoing packets.
-  - Answers ARP requests for all IP addresses on all interfaces, causing so called ARP-Flux, where the IP address is re-associated with the MAC address of the interface where the request arrived, so the MAC address of an IP changes even in packets of the same TCP connection.
+  - Answer ARP requests for all IP addresses on all interfaces, causing so called ARP-Flux. Thus the IP address is re-associated with the MAC address of the interface where the request arrived. With this the MAC address of an IP address can change even in packets of the same TCP connection.
 
 ### Problem:
  * By default the metric of each received route via DHCPv4 will have the same (default) metric (and tos) and the kernel will reject adding further equivalent/conflicting routes via another interfaces (only the kernel itself can add such routes):
     ```sh
-    # ip link set up eth11
-    # ip link set up eth12
-    # ip addr add 192.168.0.11/24 dev eth11 
-    # ip addr add 192.168.0.12/24 dev eth12 
-    # ip route add default via 192.168.0.1 dev eth11 
-    # ip route add default via 192.168.0.1 dev eth12 
+    # ip link set up eth0
+    # ip link set up eth1
+    # ip addr add 192.168.0.11/24 dev eth0 
+    # ip addr add 192.168.0.12/24 dev eth1 
+    # ip route add default via 192.168.0.1 dev eth0 
+    # ip route add default via 192.168.0.1 dev eth1 
     RTNETLINK answers: File exists
-    # ip route show | egrep "eth11|eth12"
-    default via 192.168.0.1 dev eth11
-    192.168.0.0/24 dev eth11 proto kernel scope link src 192.168.0.11
-    192.168.0.0/24 dev eth12 proto kernel scope link src 192.168.0.12
+    # ip route show | egrep "eth0|eth1"
+    default via 192.168.0.1 dev eth0
+    192.168.0.0/24 dev eth0 proto kernel scope link src 192.168.0.11
+    192.168.0.0/24 dev eth1 proto kernel scope link src 192.168.0.12
     ```
- * If the interfaces that appears first in the routing table looses carrier, the Linux kernel will mark the corresponding routes as `linkdown`, but continue use the route. This has the effect that outgoing packages are dropped.
+ * If the interfaces that appears first in the routing table looses carrier, the Linux kernel will mark the corresponding routes as `linkdown`, but continue to use this route. It has the effect that outgoing packages are dropped.
     ```sh
-    # ip route show | egrep "eth11|eth12"
-    default via 192.168.0.1 dev eth11 proto dhcp linkdown
-    192.168.0.0/24 dev eth11 proto kernel scope link src 192.168.0.11 linkdown
-    192.168.0.0/24 dev eth12 proto kernel scope link src 192.168.0.12
+    # ip route show | egrep "eth0|eth1"
+    default via 192.168.0.1 dev eth0 proto dhcp linkdown
+    192.168.0.0/24 dev eth0 proto kernel scope link src 192.168.0.11 linkdown
+    192.168.0.0/24 dev eth1 proto kernel scope link src 192.168.0.12
     ```
  * The host responds to ARP requests from both interfaces, also for the IP on the interface without carrier.
 
 ### Solutions:
 
-The preferred solution is to use a Bond or Team:
+Three solutions are mentioned here, the recommended solutions are **Bond** or **Team**:
 
 ##### 1) Bond:
 
