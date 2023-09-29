@@ -1,10 +1,12 @@
 ## Q: Howto connect two interfaces to the same network segment with each interface using DHCPv4
 
-On Linux, an IP address belongs to the host, not to an interface and the kernel (by default):
-  - Chooses always first equivalent/conflicting (same metric and tos) route matching a destination when sending packets. That is, only the first interfaces (in the routing table) is used for outgoing packets.
+On Linux, an IP address belongs to the host, not to an interface (by default).
+
+The Kernel:
+  - Use the first equivalent/conflicting (same metric and tos) route matching a destination when sending packets. Only the first interface (in the routing table) is used for outgoing packets.
   - Answers ARP requests for all IP addresses on all interfaces, causing so called ARP-Flux, where the IP address is re-associated with the MAC address of the interface where the request arrived, so the MAC address of an IP changes even in packets of the same TCP connection.
 
-#### Problem:
+### Problem:
  * By default the metric of each received route via DHCPv4 will have the same (default) metric (and tos) and the kernel will reject adding further equivalent/conflicting routes via another interfaces (only the kernel itself can add such routes):
     ```sh
     # ip link set up eth11
@@ -28,9 +30,9 @@ On Linux, an IP address belongs to the host, not to an interface and the kernel 
     ```
  * The host responds to ARP requests from both interfaces, also for the IP on the interface without carrier.
 
-#### Solutions:
+### Solutions:
 
-Preferred solution is to use a Bond or Team:
+The preferred solution is to use a Bond or Team:
 
 ##### 1) Bond:
 
@@ -44,7 +46,7 @@ Bonding in mode `active-backup`, `balance-alb`, `balance-tlb` do not require any
   BONDING_SLAVE_1='eth1'
   BONDING_MODULE_OPTS='mode=active-backup miimon=100'
 ```
-See `man 5 ifcfg-bonding` and also https://www.kernel.org/doc/html/latest/networking/bonding.html ([5. Switch Configuration](https://www.kernel.org/doc/html/latest/networking/bonding.html#switch-configuration))
+See `man 5 ifcfg-bonding` and also [Bonding/Switch Configuration](https://www.kernel.org/doc/html/latest/networking/bonding.html#switch-configuration)
 
 ##### 2) Team:
   ```sh
@@ -60,46 +62,46 @@ See `man 5 ifcfg-team`.
 
 ##### 3) Metric and ARP/sysctl configuration
 
-1) Configure different DHCPv4 metrics for each interfaces:
-  ```sh
-  # cat ifcfg-eth0
-  STARTMODE=auto
-  BOOTPROTO=dhcp4
-  DHCLIENT_ROUTE_PRIORITY=100
-  ```
+ * Configure different DHCPv4 metrics for each interfaces:
+    ```sh
+    # cat ifcfg-eth0
+    STARTMODE=auto
+    BOOTPROTO=dhcp4
+    DHCLIENT_ROUTE_PRIORITY=100
+    ```
+ 
+    ```sh
+    # cat ifcfg-eth1
+    STARTMODE=auto
+    BOOTPROTO=dhcp4
+    DHCLIENT_ROUTE_PRIORITY=100
+    ```
 
-  ```sh
-  # cat ifcfg-eth1
-  STARTMODE=auto
-  BOOTPROTO=dhcp4
-  DHCLIENT_ROUTE_PRIORITY=100
-  ```
+ * Configure the Linux host using sysctl. See https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html for complete documentation.
+    ```sh
+    # cat /etc/sysctl.d/50-shared-net.conf
+ 
+    # Ignore routes which have the linkdown flag
+    net.ipv4.conf.eth0.ignore_routes_with_linkdown=1
+    net.ipv4.conf.eth1.ignore_routes_with_linkdown=1
+    
+    # Reply only if the target IP address is local address 
+    # configured and sender IP address is on the same subnet
+    net.ipv4.conf.eth0.arp_ignore=2
+    net.ipv4.conf.eth1.arp_ignore=2
+    
+    # Always use the best local address for this target
+    net.ipv4.conf.eth0.arp_announce=2
+    net.ipv4.conf.eth1.arp_announce=2
+    
+    # Some os use rp_filter=1 by default, in this situation we recommend `0`
+    net.ipv4.conf.eth0.rp_filter=0
+    net.ipv4.conf.eth1.rp_filter=0
+    ```
 
-2) Configure the Linux host using sysctl. See https://www.kernel.org/doc/html/latest/networking/ip-sysctl.html for complete documentation.
-  ```sh
-  # cat /etc/sysctl.d/50-shared-net.conf
-
-  # Ignore routes which have the linkdown flag
-  net.ipv4.conf.eth0.ignore_routes_with_linkdown=1
-  net.ipv4.conf.eth1.ignore_routes_with_linkdown=1
-  
-  # Reply only if the target IP address is local address 
-  # configured and sender IP address is on the same subnet
-  net.ipv4.conf.eth0.arp_ignore=2
-  net.ipv4.conf.eth1.arp_ignore=2
-  
-  # Always use the best local address for this target
-  net.ipv4.conf.eth0.arp_announce=2
-  net.ipv4.conf.eth1.arp_announce=2
-  
-  # Some os use rp_filter=1 by default, in this situation we recommend `0`
-  net.ipv4.conf.eth0.rp_filter=0
-  net.ipv4.conf.eth1.rp_filter=0
-  ```
-
-3) Load new configuration
-  ```sh
-  sysctl --load /etc/sysctl.d/50-shared-net.conf
-  wicked ifup eth0 eth1
-  ```
+ * Load new configuration
+    ```sh
+    sysctl --load /etc/sysctl.d/50-shared-net.conf
+    wicked ifup eth0 eth1
+    ```
 
