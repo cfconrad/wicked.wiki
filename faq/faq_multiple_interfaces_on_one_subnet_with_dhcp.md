@@ -36,29 +36,30 @@ The preferred solution is to use a Bond or Team:
 
 ##### 1) Bond:
 
-Bonding in mode `active-backup`, `balance-alb`, `balance-tlb` do not require any switch configuration:
-  ```sh
-  # cat ifcfg-bond0
-  STARTMODE='auto'
-  BOOTPROTO='dhcp4'
-  BONDING_MASTER='yes'
-  BONDING_SLAVE_0='eth0'
-  BONDING_SLAVE_1='eth1'
-  BONDING_MODULE_OPTS='mode=active-backup miimon=100'
-```
-See `man 5 ifcfg-bonding` and also [Bonding/Switch Configuration](https://www.kernel.org/doc/html/latest/networking/bonding.html#switch-configuration)
+ * Bonding in mode `active-backup`, `balance-alb`, `balance-tlb` do not require any switch configuration:
+    ```sh
+    # cat ifcfg-bond0
+    STARTMODE='auto'
+    BOOTPROTO='dhcp4'
+    BONDING_MASTER='yes'
+    BONDING_SLAVE_0='eth0'
+    BONDING_SLAVE_1='eth1'
+    BONDING_MODULE_OPTS='mode=active-backup miimon=100'
+    ```
+    See `man 5 ifcfg-bonding` and also [Bonding/Switch Configuration](https://www.kernel.org/doc/html/latest/networking/bonding.html#switch-configuration)
 
 ##### 2) Team:
-  ```sh
-  # cat ifcfg-team0
-  STARTMODE='auto'
-  BOOTPROTO='dhcp4'
-  TEAM_RUNNER="activebackup"
-  TEAM_LW_NAME="ethtool"
-  TEAM_PORT_DEVICE_1="eth0"
-  TEAM_PORT_DEVICE_2="eth1"
-  ```
-See `man 5 ifcfg-team`.
+ * Team using `activebackup` runner.
+    ```sh
+    # cat ifcfg-team0
+    STARTMODE='auto'
+    BOOTPROTO='dhcp4'
+    TEAM_RUNNER="activebackup"
+    TEAM_LW_NAME="ethtool"
+    TEAM_PORT_DEVICE_1="eth0"
+    TEAM_PORT_DEVICE_2="eth1"
+    ```
+    See `man 5 ifcfg-team`. See https://www.kernel.org/doc/html/latest/networking/team.html for more info.
 
 ##### 3) Metric and ARP/sysctl configuration
 
